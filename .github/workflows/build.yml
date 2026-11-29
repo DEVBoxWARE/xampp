@@ -57,6 +57,7 @@ jobs:
           curl -fsS -o /dev/null -w "phpMyAdmin: %{http_code}\n" http://localhost:8080/phpmyadmin/
           docker exec xampp-test /opt/lampp/bin/mysql -uroot -e "SELECT VERSION();"
           docker exec xampp-test pgrep -x sshd
+          docker exec xampp-test git --version
           docker exec xampp-test node -v
           docker exec xampp-test pm2 ping
           docker rm -f xampp-test

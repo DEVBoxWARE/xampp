@@ -27,13 +27,14 @@ docker run --name myXampp -p 41061:22 -p 41062:80 -d -v ~/my_web_pages:/www devb
 - Configuración extra de Apache: monta una carpeta en `/opt/lampp/apache2/conf.d` con archivos `.conf`
 - Reiniciar después de cambiar la configuración: `docker exec myXampp /opt/lampp/lampp restart`
 
-### Node.js + PM2
+### git + Node.js + PM2
 
-La imagen trae **Node.js 26 LTS**, `npm` y **PM2**. PM2 arranca solo con el contenedor y restaura tus apps:
+La imagen trae **git**, **Node.js 26 LTS**, `npm` y **PM2**. PM2 arranca solo con el contenedor y restaura tus apps:
 
 ```
 ssh root@IP-DEL-CONTENEDOR
-cd /www/miapp && npm install
+cd /www && git clone https://github.com/USUARIO/REPO.git miapp
+cd miapp && npm install
 pm2 start app.js --name miapp      # o: pm2 start ecosystem.config.js
 pm2 save                           # para que arranque sola al reiniciar el contenedor
 pm2 list / pm2 logs miapp

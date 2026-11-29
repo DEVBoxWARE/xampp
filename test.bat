@@ -46,6 +46,9 @@ docker exec xampp-test node -v   || set "FAIL=1"
 docker exec xampp-test npm -v    || set "FAIL=1"
 docker exec xampp-test pm2 -v    || set "FAIL=1"
 docker exec xampp-test bash -c "echo 'require(\"http\").createServer((q,r)=>r.end(\"NODE OK\")).listen(3000)' > /tmp/app.js && pm2 start /tmp/app.js --name prueba >/dev/null && sleep 3 && curl -fsS http://localhost:3000/ && echo && pm2 delete prueba >/dev/null" || set "FAIL=1"
+echo ===== git =====
+docker exec xampp-test git --version || set "FAIL=1"
+docker exec xampp-test bash -c "git ls-remote https://github.com/git/git.git HEAD >/dev/null && echo 'GitHub HTTPS: OK'" || set "FAIL=1"
 echo ===== SSH root =====
 docker exec xampp-test bash -c "grep -h '^PermitRootLogin' /etc/ssh/sshd_config.d/*.conf /etc/ssh/sshd_config | head -1"
 echo ===== Web =====
