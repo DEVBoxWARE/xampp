@@ -57,7 +57,11 @@ RUN --mount=type=bind,source=downloads,target=/mnt/dl \
   find /opt/lampp -type f \( -name '*.a' -o -name '*.la' \) -delete
 
 # ---- Node.js LTS + PM2 ----
+# libatomic1: libreria del sistema que necesita node (no viene en debian slim)
 RUN --mount=type=bind,source=downloads,target=/mnt/dl \
+  apt-get update && \
+  apt-get install -y --no-install-recommends libatomic1 && \
+  apt-get clean && rm -rf /var/lib/apt/lists/* && \
   tar -xzf /mnt/dl/node-v${NODE_VERSION}-linux-x64.tar.gz -C /usr/local \
       --strip-components=1 --no-same-owner \
       --exclude='*/share/doc' --exclude='*/share/man' --exclude='*/include' \
