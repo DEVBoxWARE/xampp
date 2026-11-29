@@ -64,8 +64,20 @@ for %%U in (/ /dashboard/ /phpmyadmin/ /www/__test.php) do (
     curl.exe -fsS -o nul -w "%%U -> %%{http_code}\n" http://localhost:%PORT%%%U || set "FAIL=1"
 )
 
-:fin
-echo.
+echo ===== Reinicio del contenedor (parada ordenada, como /container/stop) =====
+docker restart -t 90 xampp-test >nul
+set /a T=0
+:espera2
+timeout /t 2 /nobreak >nul
+set /a T+=1
+curl.exe -fsS -o nul http://localhost:%PORT%/dashboard/ 2>nul && goto reinicio_ok
+if %T% lss 45 goto espera2
+echo ERROR: Apache no volvio tras reiniciar el contenedor & set "FAIL=1" & goto fin
+:reinicio_ok
+echo Reinicio: OK
+docker exec xampp-test bash -c "grep -h 'Shutdown complete' /opt/lampp/var/mysql/*.err | tail -1 | grep -q . && echo 'MySQL se apago de forma ordenada: OK'" || set "FAIL=1"
+
+:finecho.
 echo ===== Ultimas lineas del log =====
 docker logs --tail 8 xampp-test 2>&1
 docker rm -f xampp-test >nul 2>&1

@@ -1,6 +1,8 @@
 # Solo se envia a Docker lo que el Dockerfile necesita
 *
 !supervisord.conf
-!pm2-start.sh
+!docker-entrypoint.sh
+!xampp-service.sh
+!pm2-service.sh
 !downloads/*.run
 !downloads/*.tar.gz

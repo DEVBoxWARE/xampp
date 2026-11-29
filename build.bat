@@ -101,7 +101,7 @@ echo Iniciando compilacion (puede tardar 5-15 minutos)...
 echo.
 
 REM ---- 3) Compilar y cargar la imagen en Docker ----
-docker buildx build %CACHE_OPT% --platform linux/amd64 --build-arg XAMPP_VERSION=%XAMPP_VERSION% --build-arg NODE_VERSION=%NODE_VERSION% -t %TAG% --load .
+docker buildx build %CACHE_OPT% --platform linux/amd64 --provenance=false --sbom=false --build-arg XAMPP_VERSION=%XAMPP_VERSION% --build-arg NODE_VERSION=%NODE_VERSION% -t %TAG% --load .
 if errorlevel 1 (
     echo.
     echo ==============================================================

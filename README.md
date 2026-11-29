@@ -3,7 +3,7 @@
 Imagen Docker basada en [tomsik68/docker-xampp](https://github.com/tomsik68/docker-xampp), con:
 
 - **XAMPP para Linux 8.5.13**: PHP 8.5.13, Apache 2.4.71, MariaDB 10.11.19, phpMyAdmin 5.2.3, OpenSSL 3.6.5
-- La misma estructura que el original, pero sobre **Debian 13 trixie-slim** (el original usa Debian 12 bookworm-slim): `/opt/lampp`, `/www`, SSH, supervisord, puertos 80/22/3306 y los mismos volúmenes
+- La misma estructura que el original, pero sobre **Debian 13 trixie-slim** (el original usa Debian 12 bookworm-slim): `/opt/lampp`, `/www`, SSH, supervisord, puertos 80/22/3306/3000 y los mismos volúmenes
 - **Sin** el aviso de obsolescencia ni el bloqueo del 22 de enero de 2027
 
 ## Docker Hub
@@ -48,17 +48,62 @@ El instalador (no queda dentro de la imagen), el cliente de Oracle (`oci8` viene
 
 Para subir una versión nueva a Docker Hub: compila con `build.bat` y después haz doble clic en **`push.bat`** (o `push.bat 8.4.28`). Crea las etiquetas `VERSION`, `8` y `latest`, reintenta solo si se corta la subida y te avisa con un sonido y una notificación al terminar. Si dice `denied`, ejecuta antes `docker login -u devboxware`.
 
-## Descargar
+## Usar en MikroTik RouterOS (CHR)
 
-Ve a **Releases** y descarga `xampp.tar` (si GitHub Actions está activo en la cuenta) (linux/amd64, formato `docker save`).
+Requiere RouterOS 7 con el paquete `container` instalado y `/system/device-mode/update container=yes`.
 
-## Usar en RouterOS
+**1. Red del contenedor** (una sola vez):
 
 ```
-/container/add file=xampp.tar interface=veth-xampp root-dir=xampp/root name=xampp start-on-boot=yes logging=yes
+/interface/veth/add name=veth-xampp address=172.17.0.2/24 gateway=172.17.0.1
+/interface/bridge/add name=containers
+/ip/address/add address=172.17.0.1/24 interface=containers
+/interface/bridge/port/add bridge=containers interface=veth-xampp
+/ip/firewall/nat/add chain=srcnat action=masquerade src-address=172.17.0.0/24
+```
+
+**2. Contraseñas y zona horaria** (recomendado; si no, SSH es `root`/`root` y MySQL va sin contraseña):
+
+```
+/container/envs/add list=xampp key=ROOT_PASSWORD value="TuClaveSSH"
+/container/envs/add list=xampp key=MYSQL_ROOT_PASSWORD value="TuClaveMySQL"
+/container/envs/add list=xampp key=TZ value="America/Mexico_City"
+```
+
+**3. Carpetas persistentes** (tu web, la base de datos y la configuración extra de Apache sobreviven aunque borres y vuelvas a crear el contenedor; pueden estar vacías, la imagen las rellena al arrancar):
+
+```
+/container/mounts/add list=xampp src=/disk1/xampp-data/www   dst=/www
+/container/mounts/add list=xampp src=/disk1/xampp-data/mysql dst=/opt/lampp/var/mysql
+/container/mounts/add list=xampp src=/disk1/xampp-data/conf  dst=/opt/lampp/apache2/conf.d
+```
+
+> En versiones de RouterOS anteriores a 7.20 se usa `name=` en lugar de `list=` (y `envlist=` en el paso 4).
+
+**4. Crear el contenedor** desde Docker Hub (o con `file=xampp-8.5.13.tar` si subiste el archivo):
+
+```
+/container/config/set registry-url=https://registry-1.docker.io tmpdir=disk1/tmp
+/container/add remote-image=devboxware/xampp:8.5.13 interface=veth-xampp root-dir=disk1/xampp envlists=xampp mounts=xampp start-on-boot=yes logging=yes name=xampp
 /container/start xampp
 ```
 
+**5. Publicar los puertos** hacia la IP del contenedor (ajusta `in-interface` a tu WAN/LAN):
+
+```
+/ip/firewall/nat/add chain=dstnat protocol=tcp dst-port=80   action=dst-nat to-addresses=172.17.0.2 to-ports=80
+/ip/firewall/nat/add chain=dstnat protocol=tcp dst-port=2222 action=dst-nat to-addresses=172.17.0.2 to-ports=22
+```
+
+No publiques el 3306 (MySQL) ni el 22 a internet si no hace falta.
+
+### Comportamiento dentro de RouterOS
+
+- **Arranque:** genera claves SSH propias del contenedor, aplica contraseñas y zona horaria (sistema y PHP), rellena las carpetas montadas vacías y limpia los PID que quedan tras un corte de luz.
+- **Vigilancia:** si Apache, MySQL o PM2 se caen, se reinician solos.
+- **Parada (`/container/stop`):** apaga MySQL de forma ordenada (sin dañar la base de datos) y para tus apps de PM2. Tarda unos segundos.
+- **Logs:** con `logging=yes` aparecen en `/log print where topics~"container"`.
+- **FTP (ProFTPD) no se arranca.** Si lo necesitas: `lampp startftp`.
 ## Compilar en tu PC (recomendado)
 
 - **Windows:** doble clic en `build.bat` (abre Docker Desktop si está cerrado y espera a que arranque).
@@ -85,9 +130,9 @@ En **Actions → Build xampp.tar → Run workflow** puedes elegir otra versión 
 
 ## Accesos por defecto
 
-| Servicio | Usuario | Contraseña |
-|---|---|---|
-| SSH | root | root |
-| MySQL / phpMyAdmin | root | (vacía) |
+| Servicio | Usuario | Contraseña | Cambiarla con |
+|---|---|---|---|
+| SSH | root | `root` | variable `ROOT_PASSWORD` |
+| MySQL / phpMyAdmin | root | (vacía) | variable `MYSQL_ROOT_PASSWORD` (phpMyAdmin pasa a pedir usuario y contraseña) |
 
-No expongas estos puertos a internet. Para poner contraseña a MySQL y phpMyAdmin: `lampp security`.
+`MYSQL_ROOT_PASSWORD` se aplica la primera vez que arranca con esa carpeta de MySQL. Para cambiarla después: `mysqladmin -uroot -p password NUEVA`.

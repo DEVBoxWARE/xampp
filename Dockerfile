@@ -80,14 +80,22 @@ RUN --mount=type=bind,source=downloads,target=/mnt/dl \
   rm -rf /root/.npm /tmp/*
 
 # ---- SSH: acceso como root con contrasena ----
+# Las claves del servidor SSH se borran: cada contenedor genera las suyas
+# al arrancar (docker-entrypoint.sh), en vez de compartir las de la imagen.
 RUN mkdir -p /run/sshd && \
   sed -ri 's/#PermitRootLogin prohibit-password/PermitRootLogin yes/g' /etc/ssh/sshd_config && \
   mkdir -p /etc/ssh/sshd_config.d && \
-  printf 'PermitRootLogin yes\nPasswordAuthentication yes\n' > /etc/ssh/sshd_config.d/00-root.conf
+  printf 'PermitRootLogin yes\nPasswordAuthentication yes\n' > /etc/ssh/sshd_config.d/00-root.conf && \
+  rm -f /etc/ssh/ssh_host_* && \
+  # Copia de la base de datos inicial de MySQL, para cuando en RouterOS se
+  # monta /opt/lampp/var/mysql en una carpeta vacia (/container/mounts)
+  tar -czpf /opt/lampp-mysql-default.tgz -C /opt/lampp/var mysql
 
-# Arranque de PM2: restaura las apps guardadas con "pm2 save"
-COPY pm2-start.sh /usr/local/bin/pm2-start.sh
-RUN sed -i 's/\r$//' /usr/local/bin/pm2-start.sh && chmod +x /usr/local/bin/pm2-start.sh
+# Scripts de arranque y servicios
+COPY docker-entrypoint.sh xampp-service.sh pm2-service.sh /usr/local/bin/
+RUN cd /usr/local/bin && \
+  sed -i 's/\r$//' docker-entrypoint.sh xampp-service.sh pm2-service.sh && \
+  chmod +x docker-entrypoint.sh xampp-service.sh pm2-service.sh
 
 # copy supervisor config file to start openssh-server, xampp and pm2
 COPY supervisord.conf /etc/supervisor/conf.d/supervisord.conf
@@ -99,4 +107,5 @@ EXPOSE 22
 EXPOSE 80
 EXPOSE 3000
 
-CMD ["/usr/bin/supervisord", "-n"]
+STOPSIGNAL SIGTERM
+ENTRYPOINT ["/usr/local/bin/docker-entrypoint.sh"]

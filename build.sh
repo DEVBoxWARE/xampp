@@ -63,7 +63,7 @@ START=$(date +%s)
 
 # 2) Compilar y cargar en Docker
 if docker buildx version >/dev/null 2>&1; then
-    docker buildx build "${CACHE_OPT[@]}" --platform linux/amd64 \
+    docker buildx build "${CACHE_OPT[@]}" --platform linux/amd64 --provenance=false --sbom=false \
         --build-arg XAMPP_VERSION="${XAMPP_VERSION}" --build-arg NODE_VERSION="${NODE_VERSION}" \
         -t "${TAG}" --load .
 else

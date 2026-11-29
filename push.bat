@@ -56,22 +56,10 @@ echo Etiquetas creadas.
 echo.
 
 REM ---- Subir con reintentos (la conexion lenta puede cortar la capa grande) ----
-set /a TRY=0
-:push_retry
-set /a TRY+=1
-echo --- Intento %TRY% de %MAX_TRIES% ---
-docker push %REPO%:%XAMPP_VERSION%
-if not errorlevel 1 goto push_ok
-if %TRY% geq %MAX_TRIES% goto push_fail
-echo.
-echo La subida se corto. Reintentando en 15 segundos (continua donde se quedo)...
-timeout /t 15 /nobreak >nul
-goto push_retry
-
-:push_ok
-REM Las otras etiquetas apuntan a las mismas capas: solo suben el manifiesto
-docker push %REPO%:%MAJOR%
-docker push %REPO%:latest
+REM La primera sube todas las capas; las otras dos solo el manifiesto (segundos)
+call :push_tag %XAMPP_VERSION% || goto push_fail
+call :push_tag %MAJOR%         || goto push_fail
+call :push_tag latest          || goto push_fail
 echo.
 echo ==============================================================
 echo   LISTO: imagen subida a Docker Hub
@@ -97,6 +85,21 @@ call :notify "ERROR en la subida" "No se pudo subir %REPO%:%XAMPP_VERSION%. Revi
 pause
 exit /b 1
 
+REM ---------------------------------------------------------------------------
+REM  :push_tag ETIQUETA  -> docker push con hasta MAX_TRIES reintentos
+REM ---------------------------------------------------------------------------
+:push_tag
+set /a TRY=0
+:push_tag_retry
+set /a TRY+=1
+echo.
+echo --- Subiendo %REPO%:%~1  (intento %TRY% de %MAX_TRIES%) ---
+docker push %REPO%:%~1
+if not errorlevel 1 exit /b 0
+if %TRY% geq %MAX_TRIES% exit /b 1
+echo La subida se corto. Reintentando en 15 segundos (continua donde se quedo)...
+timeout /t 15 /nobreak >nul
+goto push_tag_retry
 REM ---------------------------------------------------------------------------
 REM  :notify "titulo" "mensaje" Info^|Error
 REM  Sonido + notificacion de Windows + ventana emergente
