@@ -56,12 +56,17 @@ RUN --mount=type=bind,source=downloads,target=/mnt/dl \
          /opt/lampp/manager-linux-x64.run /opt/lampp/uninstall /opt/lampp/uninstall.dat && \
   find /opt/lampp -type f \( -name '*.a' -o -name '*.la' \) -delete
 
-# ---- git + Node.js LTS + PM2 ----
-# git: para clonar tus repositorios de GitHub (https o ssh: git@github.com:...)
-# libatomic1: libreria del sistema que necesita node (no viene en debian slim)
+# ---- Librerias que XAMPP necesita en Debian 13 + git + Node.js LTS + PM2 ----
+# libgcrypt20: la necesita PHP de XAMPP (sin ella "lampp start" falla con
+#              "XAMPP is currently only availably as 32 bit application")
+# libgomp1:    la usa msgmerge de XAMPP
+# git:         para clonar tus repositorios de GitHub (https o ssh)
+# libatomic1:  la necesita node
 RUN --mount=type=bind,source=downloads,target=/mnt/dl \
   apt-get update && \
-  apt-get install -y --no-install-recommends git libatomic1 && \
+  apt-get install -y --no-install-recommends libgcrypt20 libgomp1 git libatomic1 && \
+  /opt/lampp/bin/php -v && \
+  /opt/lampp/bin/httpd -v && \
   git --version && \
   apt-get clean && rm -rf /var/lib/apt/lists/* && \
   tar -xzf /mnt/dl/node-v${NODE_VERSION}-linux-x64.tar.gz -C /usr/local \

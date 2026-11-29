@@ -27,7 +27,14 @@ timeout /t 3 /nobreak >nul
 set /a T+=1
 curl.exe -fsS -o nul http://localhost:%PORT%/ 2>nul && goto arrancado
 if %T% lss 40 goto espera
-echo ERROR: Apache no respondio en 2 minutos & set "FAIL=1" & goto fin
+echo ERROR: Apache no respondio en 2 minutos
+set "FAIL=1"
+echo.
+echo ===== Diagnostico: salida de lampp start =====
+docker exec xampp-test /opt/lampp/lampp start
+echo ===== Librerias que faltan en PHP =====
+docker exec xampp-test bash -c "LD_LIBRARY_PATH=/opt/lampp/lib ldd /opt/lampp/bin/php-* /opt/lampp/modules/libphp.so 2>/dev/null | grep 'not found' || echo ninguna"
+goto fin
 :arrancado
 timeout /t 8 /nobreak >nul
 
