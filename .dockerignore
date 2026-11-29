@@ -1,0 +1,4 @@
+# Solo se envia a Docker lo que el Dockerfile necesita
+*
+!supervisord.conf
+!downloads/*.run

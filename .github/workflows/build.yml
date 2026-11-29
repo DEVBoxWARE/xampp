@@ -23,6 +23,14 @@ jobs:
 
       - uses: docker/setup-buildx-action@v3
 
+      - name: Descargar instalador de XAMPP
+        run: |
+          mkdir -p downloads
+          f="xampp-linux-x64-${XAMPP_VERSION}-0-installer.run"
+          curl -fL --retry 10 --retry-delay 5 --retry-all-errors -o "downloads/$f" \
+            "https://downloads.sourceforge.net/project/xampp/XAMPP%20Linux/${XAMPP_VERSION}/$f"
+          ls -lh downloads/
+
       - name: Construir imagen (linux/amd64)
         run: |
           docker buildx build --no-cache --platform linux/amd64 \

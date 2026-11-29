@@ -24,6 +24,10 @@ Ve a **Releases** y descarga `xampp.tar` (si GitHub Actions está activo en la c
 
 El resultado es `xampp-<versión>.tar` en la misma carpeta.
 
+El script primero descarga el instalador de XAMPP (~175 MB) en `downloads\` (solo la primera vez; si se corta, vuelve a ejecutarlo y continúa). Si la descarga es muy lenta puedes bajarlo con el navegador desde SourceForge y dejarlo como `downloads\xampp-linux-x64-<versión>-0-installer.run`.
+
+Para recompilar todo desde cero: `build.bat 8.5.13 nocache`.
+
 ### Actualizar a una versión nueva de XAMPP
 
 1. Mira el número nuevo en https://www.apachefriends.org (por ejemplo `8.5.14`).
