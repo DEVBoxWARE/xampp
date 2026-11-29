@@ -1,5 +1,6 @@
 # Global args
-ARG BASE_DEBIAN=bookworm-slim
+# Debian 13 "trixie" (ultima estable), variante slim = la mas pequena
+ARG BASE_DEBIAN=trixie-slim
 
 ################################################################################
 # XAMPP image

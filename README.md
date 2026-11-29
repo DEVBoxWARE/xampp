@@ -3,7 +3,7 @@
 Imagen Docker basada en [tomsik68/docker-xampp](https://github.com/tomsik68/docker-xampp), con:
 
 - **XAMPP para Linux 8.5.13**: PHP 8.5.13, Apache 2.4.71, MariaDB 10.11.19, phpMyAdmin 5.2.3, OpenSSL 3.6.5
-- La misma estructura que el original: Debian bookworm-slim, `/opt/lampp`, `/www`, SSH, supervisord, puertos 80/22/3306 y los mismos volúmenes
+- La misma estructura que el original, pero sobre **Debian 13 trixie-slim** (el original usa Debian 12 bookworm-slim): `/opt/lampp`, `/www`, SSH, supervisord, puertos 80/22/3306 y los mismos volúmenes
 - **Sin** el aviso de obsolescencia ni el bloqueo del 22 de enero de 2027
 
 ## Docker Hub
