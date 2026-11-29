@@ -1,16 +1,19 @@
 @echo off
 setlocal EnableExtensions
 REM ============================================================================
-REM  Compila la imagen XAMPP para MikroTik CHR (linux/amd64) -> xampp-VERSION.tar
+REM  Compila la imagen XAMPP + SSH + Node.js + PM2 para MikroTik CHR (amd64)
+REM  -> imagen xampp:VERSION  y  archivo xampp-VERSION.tar
 REM
-REM  Uso:  doble clic en este archivo      (usa la version de abajo)
-REM        build.bat 8.4.28                (compila otra version sin editar)
+REM  Uso:  doble clic en este archivo      (usa las versiones de abajo)
+REM        build.bat 8.4.28                (compila otra version de XAMPP)
 REM        build.bat 8.5.13 nocache        (fuerza recompilar todo desde cero)
 REM ============================================================================
 
-REM ===== En futuras actualizaciones solo cambia esta linea =====
+REM ===== En futuras actualizaciones solo cambia estas lineas =====
 set "XAMPP_VERSION=8.5.13"
-REM =============================================================
+set "NODE_VERSION=26.13.1"
+REM   XAMPP: https://www.apachefriends.org   Node LTS: https://nodejs.org
+REM ===============================================================
 
 if not "%~1"=="" set "XAMPP_VERSION=%~1"
 set "CACHE_OPT="
@@ -19,50 +22,31 @@ if /i "%~2"=="nocache" set "CACHE_OPT=--no-cache"
 cd /d "%~dp0"
 set "OUT=xampp-%XAMPP_VERSION%.tar"
 set "TAG=xampp:%XAMPP_VERSION%"
-set "INSTALLER=xampp-linux-x64-%XAMPP_VERSION%-0-installer.run"
 set "DL_DIR=downloads"
-set "DL_FILE=%DL_DIR%\%INSTALLER%"
-set "DL_URL=https://downloads.sourceforge.net/project/xampp/XAMPP%%20Linux/%XAMPP_VERSION%/%INSTALLER%"
+set "XAMPP_FILE=xampp-linux-x64-%XAMPP_VERSION%-0-installer.run"
+set "XAMPP_URL=https://downloads.sourceforge.net/project/xampp/XAMPP%%20Linux/%XAMPP_VERSION%/%XAMPP_FILE%"
+set "NODE_FILE=node-v%NODE_VERSION%-linux-x64.tar.gz"
+set "NODE_URL=https://nodejs.org/dist/v%NODE_VERSION%/%NODE_FILE%"
 REM Evita el aviso "git was not found" de buildx (es solo informativo)
 set "BUILDX_GIT_INFO=0"
-title Compilando XAMPP %XAMPP_VERSION% para MikroTik CHR
+title Compilando XAMPP %XAMPP_VERSION% + Node %NODE_VERSION%
 
 echo ==============================================================
-echo   Compilando XAMPP %XAMPP_VERSION% para MikroTik CHR (amd64)
+echo   Compilando XAMPP %XAMPP_VERSION% + Node.js %NODE_VERSION% + PM2
+echo   para MikroTik CHR (amd64)
 echo   Salida: %CD%\%OUT%
 echo ==============================================================
 echo.
 
-REM ---- 1) Descargar el instalador en Windows (una sola vez, con reintentos) ----
-if exist "%DL_FILE%" (
-    echo Instalador ya descargado: %DL_FILE%
-    goto dl_ok
-)
-if not exist "%DL_DIR%" mkdir "%DL_DIR%"
+REM ---- 1) Descargar instaladores en Windows (una sola vez, con reintentos) ----
 where curl.exe >nul 2>&1 || (
     echo ERROR: no se encontro curl.exe ^(viene con Windows 10/11^).
-    echo   Descarga a mano %DL_URL%
-    echo   y guardalo como %CD%\%DL_FILE%
     pause
     exit /b 1
 )
-echo Descargando %INSTALLER% ...
-echo   (si se corta, vuelve a ejecutar: continua donde se quedo)
-curl.exe -fL --retry 10 --retry-delay 5 --retry-all-errors -C - -o "%DL_FILE%.part" "%DL_URL%"
-if errorlevel 1 (
-    echo.
-    echo ==============================================================
-    echo   ERROR: no se pudo descargar el instalador.
-    echo   Si dice 404, la version %XAMPP_VERSION% no existe en SourceForge:
-    echo   revisa el numero en https://www.apachefriends.org
-    echo   Tambien puedes descargarlo con el navegador y guardarlo como:
-    echo   %CD%\%DL_FILE%
-    echo ==============================================================
-    pause
-    exit /b 1
-)
-move /y "%DL_FILE%.part" "%DL_FILE%" >nul
-:dl_ok
+if not exist "%DL_DIR%" mkdir "%DL_DIR%"
+call :download XAMPP_URL "%XAMPP_FILE%" || goto dl_fail
+call :download NODE_URL "%NODE_FILE%" || goto dl_fail
 echo.
 
 REM ---- 2) Comprobar Docker; si no responde, abrir Docker Desktop y esperar ----
@@ -108,6 +92,7 @@ echo   falla con "error reading from server: EOF".
 echo.
 echo   Cierra programas (Chrome, Discord, Telegram, VS Code...) o
 echo   agranda el archivo de paginacion, y vuelve a intentarlo.
+echo   Recomendado: responder N.
 echo ==============================================================
 choice /c SN /m "Continuar de todas formas"
 if errorlevel 2 exit /b 1
@@ -116,13 +101,13 @@ echo Iniciando compilacion (puede tardar 5-15 minutos)...
 echo.
 
 REM ---- 3) Compilar y cargar la imagen en Docker ----
-docker buildx build %CACHE_OPT% --platform linux/amd64 --build-arg XAMPP_VERSION=%XAMPP_VERSION% -t %TAG% --load .
+docker buildx build %CACHE_OPT% --platform linux/amd64 --build-arg XAMPP_VERSION=%XAMPP_VERSION% --build-arg NODE_VERSION=%NODE_VERSION% -t %TAG% --load .
 if errorlevel 1 (
     echo.
     echo ==============================================================
     echo   ERROR: la compilacion fallo. Revisa el mensaje de arriba.
-    echo   Si es "error reading from server: EOF", reinicia Docker
-    echo   Desktop y vuelve a ejecutar build.bat.
+    echo   Si es "error reading from server: EOF" es falta de memoria:
+    echo   cierra programas, reinicia Docker Desktop y vuelve a intentarlo.
     echo ==============================================================
     pause
     exit /b 1
@@ -147,7 +132,36 @@ echo.
 echo   SHA256:
 certutil -hashfile "%OUT%" SHA256 | findstr /v ":"
 echo.
-echo   Subelo al CHR y crealo con:
-echo   /container/add file=%OUT% ...
+echo   Siguiente paso: test.bat  y despues  push.bat
 echo ==============================================================
 pause
+exit /b 0
+
+:dl_fail
+echo.
+echo ==============================================================
+echo   ERROR: no se pudo descargar un instalador.
+echo   Si dice 404, el numero de version no existe: revisalo en
+echo   https://www.apachefriends.org  o  https://nodejs.org
+echo   Tambien puedes descargarlo con el navegador y dejarlo en:
+echo   %CD%\%DL_DIR%\
+echo ==============================================================
+pause
+exit /b 1
+
+REM ---------------------------------------------------------------------------
+REM  :download NOMBRE_VARIABLE_URL "archivo" -> downloads\archivo (reanudable)
+REM ---------------------------------------------------------------------------
+:download
+setlocal EnableDelayedExpansion
+set "DL_URL=!%~1!"
+if exist "%DL_DIR%\%~2" (
+    echo Ya descargado: %DL_DIR%\%~2
+    exit /b 0
+)
+echo Descargando %~2 ...
+echo   (si se corta, vuelve a ejecutar: continua donde se quedo)
+curl.exe -fL --retry 10 --retry-delay 5 --retry-all-errors -C - -o "%DL_DIR%\%~2.part" "!DL_URL!"
+if errorlevel 1 exit /b 1
+move /y "%DL_DIR%\%~2.part" "%DL_DIR%\%~2" >nul
+exit /b 0

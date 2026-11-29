@@ -9,6 +9,7 @@
 
 # ===== En futuras actualizaciones solo cambia esta linea =====
 XAMPP_VERSION="8.5.13"
+NODE_VERSION="26.13.1"
 # =============================================================
 
 set -euo pipefail
@@ -22,6 +23,8 @@ TAG="xampp:${XAMPP_VERSION}"
 INSTALLER="xampp-linux-x64-${XAMPP_VERSION}-0-installer.run"
 DL_FILE="downloads/${INSTALLER}"
 DL_URL="https://downloads.sourceforge.net/project/xampp/XAMPP%20Linux/${XAMPP_VERSION}/${INSTALLER}"
+NODE_FILE="node-v${NODE_VERSION}-linux-x64.tar.gz"
+NODE_URL="https://nodejs.org/dist/v${NODE_VERSION}/${NODE_FILE}"
 export BUILDX_GIT_INFO=0
 
 echo "=============================================================="
@@ -43,6 +46,12 @@ else
     mv "${DL_FILE}.part" "${DL_FILE}"
 fi
 
+if [ ! -f "downloads/${NODE_FILE}" ]; then
+    echo "Descargando ${NODE_FILE} ..."
+    curl -fL --retry 10 --retry-delay 5 --retry-all-errors -C - -o "downloads/${NODE_FILE}.part" "${NODE_URL}"
+    mv "downloads/${NODE_FILE}.part" "downloads/${NODE_FILE}"
+fi
+
 if ! docker info >/dev/null 2>&1; then
     echo "ERROR: Docker no responde."
     echo "  - Arrancalo con:  sudo systemctl start docker"
@@ -55,12 +64,12 @@ START=$(date +%s)
 # 2) Compilar y cargar en Docker
 if docker buildx version >/dev/null 2>&1; then
     docker buildx build "${CACHE_OPT[@]}" --platform linux/amd64 \
-        --build-arg XAMPP_VERSION="${XAMPP_VERSION}" \
+        --build-arg XAMPP_VERSION="${XAMPP_VERSION}" --build-arg NODE_VERSION="${NODE_VERSION}" \
         -t "${TAG}" --load .
 else
     echo "(buildx no disponible, usando docker build)"
     docker build "${CACHE_OPT[@]}" --platform linux/amd64 \
-        --build-arg XAMPP_VERSION="${XAMPP_VERSION}" \
+        --build-arg XAMPP_VERSION="${XAMPP_VERSION}" --build-arg NODE_VERSION="${NODE_VERSION}" \
         -t "${TAG}" .
 fi
 

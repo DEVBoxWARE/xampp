@@ -27,6 +27,24 @@ docker run --name myXampp -p 41061:22 -p 41062:80 -d -v ~/my_web_pages:/www devb
 - Configuración extra de Apache: monta una carpeta en `/opt/lampp/apache2/conf.d` con archivos `.conf`
 - Reiniciar después de cambiar la configuración: `docker exec myXampp /opt/lampp/lampp restart`
 
+### Node.js + PM2
+
+La imagen trae **Node.js 26 LTS**, `npm` y **PM2**. PM2 arranca solo con el contenedor y restaura tus apps:
+
+```
+ssh root@IP-DEL-CONTENEDOR
+cd /www/miapp && npm install
+pm2 start app.js --name miapp      # o: pm2 start ecosystem.config.js
+pm2 save                           # para que arranque sola al reiniciar el contenedor
+pm2 list / pm2 logs miapp
+```
+
+El puerto 3000 está expuesto para apps Node. También puedes publicarla por el puerto 80 con Apache, poniendo un `.conf` en `/opt/lampp/apache2/conf.d/` con `ProxyPass "/app/" "http://127.0.0.1:3000/"`.
+
+### Qué se quitó para que pese menos
+
+El instalador (no queda dentro de la imagen), el cliente de Oracle (`oci8` viene desactivado), las librerías estáticas y cabeceras de compilación, los manuales, el gestor gráfico, el desinstalador y `vim` (queda `nano`).
+
 Para subir una versión nueva a Docker Hub: compila con `build.bat` y después haz doble clic en **`push.bat`** (o `push.bat 8.4.28`). Crea las etiquetas `VERSION`, `8` y `latest`, reintenta solo si se corta la subida y te avisa con un sonido y una notificación al terminar. Si dice `denied`, ejecuta antes `docker login -u devboxware`.
 
 ## Descargar

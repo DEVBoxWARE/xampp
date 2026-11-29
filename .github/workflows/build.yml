@@ -18,6 +18,7 @@ jobs:
     runs-on: ubuntu-latest
     env:
       XAMPP_VERSION: ${{ github.event.inputs.xampp_version || '8.5.13' }}
+      NODE_VERSION: "26.13.1"
     steps:
       - uses: actions/checkout@v4
 
@@ -29,12 +30,16 @@ jobs:
           f="xampp-linux-x64-${XAMPP_VERSION}-0-installer.run"
           curl -fL --retry 10 --retry-delay 5 --retry-all-errors -o "downloads/$f" \
             "https://downloads.sourceforge.net/project/xampp/XAMPP%20Linux/${XAMPP_VERSION}/$f"
+          n="node-v${NODE_VERSION}-linux-x64.tar.gz"
+          curl -fL --retry 10 --retry-delay 5 --retry-all-errors -o "downloads/$n" \
+            "https://nodejs.org/dist/v${NODE_VERSION}/$n"
           ls -lh downloads/
 
       - name: Construir imagen (linux/amd64)
         run: |
           docker buildx build --no-cache --platform linux/amd64 \
             --build-arg XAMPP_VERSION="${XAMPP_VERSION}" \
+            --build-arg NODE_VERSION="${NODE_VERSION}" \
             -t "xampp:${XAMPP_VERSION}" \
             --load .
 
@@ -52,6 +57,8 @@ jobs:
           curl -fsS -o /dev/null -w "phpMyAdmin: %{http_code}\n" http://localhost:8080/phpmyadmin/
           docker exec xampp-test /opt/lampp/bin/mysql -uroot -e "SELECT VERSION();"
           docker exec xampp-test pgrep -x sshd
+          docker exec xampp-test node -v
+          docker exec xampp-test pm2 ping
           docker rm -f xampp-test
 
       - name: Exportar xampp.tar (formato docker save, sin comprimir)

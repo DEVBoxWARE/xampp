@@ -41,6 +41,13 @@ docker exec xampp-test /opt/lampp/bin/mysql -uroot -N -e "SELECT VERSION();" 2>n
 echo ===== Servicios =====
 docker exec xampp-test bash -c "pgrep -x sshd >/dev/null && echo 'SSH: OK'"        || set "FAIL=1"
 docker exec xampp-test bash -c "netstat -tln | grep -q ':3306 ' && echo 'MySQL 3306: OK'" || set "FAIL=1"
+echo ===== Node.js + PM2 =====
+docker exec xampp-test node -v   || set "FAIL=1"
+docker exec xampp-test npm -v    || set "FAIL=1"
+docker exec xampp-test pm2 -v    || set "FAIL=1"
+docker exec xampp-test bash -c "echo 'require(\"http\").createServer((q,r)=>r.end(\"NODE OK\")).listen(3000)' > /tmp/app.js && pm2 start /tmp/app.js --name prueba >/dev/null && sleep 3 && curl -fsS http://localhost:3000/ && echo && pm2 delete prueba >/dev/null" || set "FAIL=1"
+echo ===== SSH root =====
+docker exec xampp-test bash -c "grep -h '^PermitRootLogin' /etc/ssh/sshd_config.d/*.conf /etc/ssh/sshd_config | head -1"
 echo ===== Web =====
 docker exec xampp-test bash -c "echo '<?php echo \"OK\";' > /www/__test.php"
 for %%U in (/ /dashboard/ /phpmyadmin/ /www/__test.php) do (

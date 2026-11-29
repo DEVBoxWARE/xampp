@@ -1,39 +1,40 @@
-# Global args
 # Debian 13 "trixie" (ultima estable), variante slim = la mas pequena
 ARG BASE_DEBIAN=trixie-slim
 
 ################################################################################
-# XAMPP image
+# XAMPP + SSH (root) + Node.js LTS + PM2, basado en tomsik68/xampp
 #
-# El instalador NO se descarga dentro de Docker (los mirrors de SourceForge son
-# muy lentos desde BuildKit y la conexion se corta con "error reading from
-# server: EOF"). build.bat / build.sh / GitHub Actions lo descargan antes en
-# downloads/ y aqui solo se copia.
+# Los instaladores NO se descargan dentro de Docker: build.bat / build.sh /
+# GitHub Actions los dejan antes en downloads/. Aqui se montan solo durante
+# la instalacion (RUN --mount), asi NO quedan guardados dentro de la imagen.
 ################################################################################
 FROM debian:${BASE_DEBIAN}
 LABEL maintainer="Tomas Jasek<tomsik68 (at) gmail (dot) com>"
 
-# Version de XAMPP para Linux (la pasan build.bat / build.sh con --build-arg).
+# Versiones (las pasan build.bat / build.sh con --build-arg)
 ARG XAMPP_VERSION=8.5.13
+ARG NODE_VERSION=26.13.1
 
-ENV DEBIAN_FRONTEND=noninteractive
+ENV DEBIAN_FRONTEND=noninteractive \
+    PM2_HOME=/root/.pm2
 
 # Set root password to root, format is 'user:password'.
 RUN echo 'root:root' | chpasswd
 
-# See https://docs.docker.com/develop/develop-images/instructions/#apt-get for apt-get guidelines
+# net-tools: netstat (lo usa lampp). Sin vim (arrastra Python, ~60 MB): queda nano.
 RUN apt-get update --fix-missing && \
-  # net-tools provides netstat command for xampp
-  apt-get install -y --no-install-recommends curl net-tools openssh-server \
-      supervisor nano vim less && \
-  rm -rf /var/lib/apt/lists/*
+  apt-get install -y --no-install-recommends ca-certificates curl net-tools \
+      openssh-server supervisor nano less && \
+  apt-get clean && \
+  rm -rf /var/lib/apt/lists/* /usr/share/doc/* /usr/share/man/* /var/cache/debconf/*-old
 
-COPY downloads/xampp-linux-x64-${XAMPP_VERSION}-0-installer.run /xampp-linux-installer.run
-RUN chmod +x /xampp-linux-installer.run && \
-  /xampp-linux-installer.run --mode unattended && \
+# ---- XAMPP ----
+RUN --mount=type=bind,source=downloads,target=/mnt/dl \
+  cp /mnt/dl/xampp-linux-x64-${XAMPP_VERSION}-0-installer.run /tmp/xampp.run && \
+  chmod +x /tmp/xampp.run && \
+  /tmp/xampp.run --mode unattended && \
+  rm -f /tmp/xampp.run && \
   test -x /opt/lampp/lampp && \
-  # Delete the installer after it's done to make the resulting image smaller
-  rm /xampp-linux-installer.run && \
   ln -sf /opt/lampp/lampp /usr/bin/lampp && \
   # Enable XAMPP web interface(remove security checks)
   sed -i.bak s'/Require local/Require all granted/g' /opt/lampp/etc/extra/httpd-xampp.conf && \
@@ -43,15 +44,41 @@ RUN chmod +x /xampp-linux-installer.run && \
   mkdir -p /opt/lampp/apache2/conf.d && \
   echo "IncludeOptional /opt/lampp/apache2/conf.d/*.conf" >> /opt/lampp/etc/httpd.conf && \
   # Create a /www folder and a symbolic link to it in /opt/lampp/htdocs. It'll be accessible via http://localhost:[port]/www/
-  # This is convenient because it doesn't interfere with xampp, phpmyadmin or other tools in /opt/lampp/htdocs
   mkdir /www && \
   ln -s /www /opt/lampp/htdocs && \
-  # SSH server
-  mkdir -p /var/run/sshd && \
-  # Allow root login via password
-  sed -ri 's/#PermitRootLogin prohibit-password/PermitRootLogin yes/g' /etc/ssh/sshd_config
+  # ---- Adelgazar XAMPP (nada de esto se usa en un servidor) ----
+  # Cliente Oracle (extension oci8 desactivada), librerias estaticas y cabeceras
+  # de compilacion, manuales/documentacion, gestor grafico y desinstalador
+  rm -rf /opt/lampp/lib/instantclient-* \
+         /opt/lampp/include \
+         /opt/lampp/manual /opt/lampp/man /opt/lampp/share/man \
+         /opt/lampp/share/doc /opt/lampp/share/gtk-doc \
+         /opt/lampp/manager-linux-x64.run /opt/lampp/uninstall /opt/lampp/uninstall.dat && \
+  find /opt/lampp -type f \( -name '*.a' -o -name '*.la' \) -delete
 
-# copy supervisor config file to start openssh-server
+# ---- Node.js LTS + PM2 ----
+RUN --mount=type=bind,source=downloads,target=/mnt/dl \
+  tar -xzf /mnt/dl/node-v${NODE_VERSION}-linux-x64.tar.gz -C /usr/local \
+      --strip-components=1 --no-same-owner \
+      --exclude='*/share/doc' --exclude='*/share/man' --exclude='*/include' \
+      --exclude='*/CHANGELOG.md' --exclude='*/README.md' --exclude='*/LICENSE' && \
+  node -v && npm -v && \
+  npm install -g pm2 && \
+  pm2 -v && \
+  npm cache clean --force && \
+  rm -rf /root/.npm /tmp/*
+
+# ---- SSH: acceso como root con contrasena ----
+RUN mkdir -p /run/sshd && \
+  sed -ri 's/#PermitRootLogin prohibit-password/PermitRootLogin yes/g' /etc/ssh/sshd_config && \
+  mkdir -p /etc/ssh/sshd_config.d && \
+  printf 'PermitRootLogin yes\nPasswordAuthentication yes\n' > /etc/ssh/sshd_config.d/00-root.conf
+
+# Arranque de PM2: restaura las apps guardadas con "pm2 save"
+COPY pm2-start.sh /usr/local/bin/pm2-start.sh
+RUN sed -i 's/\r$//' /usr/local/bin/pm2-start.sh && chmod +x /usr/local/bin/pm2-start.sh
+
+# copy supervisor config file to start openssh-server, xampp and pm2
 COPY supervisord.conf /etc/supervisor/conf.d/supervisord.conf
 
 VOLUME [ "/var/log/mysql/", "/var/log/apache2/", "/www", "/opt/lampp/apache2/conf.d/" ]
@@ -59,5 +86,6 @@ VOLUME [ "/var/log/mysql/", "/var/log/apache2/", "/www", "/opt/lampp/apache2/con
 EXPOSE 3306
 EXPOSE 22
 EXPOSE 80
+EXPOSE 3000
 
 CMD ["/usr/bin/supervisord", "-n"]
