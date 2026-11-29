@@ -43,12 +43,12 @@ RUN chmod +x /xampp-linux-installer.run && \
   echo "IncludeOptional /opt/lampp/apache2/conf.d/*.conf" >> /opt/lampp/etc/httpd.conf && \
   # Create a /www folder and a symbolic link to it in /opt/lampp/htdocs. It'll be accessible via http://localhost:[port]/www/
   # This is convenient because it doesn't interfere with xampp, phpmyadmin or other tools in /opt/lampp/htdocs
-  mkdir -p /www && \
-  ln -sfn /www /opt/lampp/htdocs/www && \
+  mkdir /www && \
+  ln -s /www /opt/lampp/htdocs && \
   # SSH server
   mkdir -p /var/run/sshd && \
   # Allow root login via password
-  sed -ri 's/^#?PermitRootLogin .*/PermitRootLogin yes/' /etc/ssh/sshd_config
+  sed -ri 's/#PermitRootLogin prohibit-password/PermitRootLogin yes/g' /etc/ssh/sshd_config
 
 # copy supervisor config file to start openssh-server
 COPY supervisord.conf /etc/supervisor/conf.d/supervisord.conf

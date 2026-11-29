@@ -6,6 +6,29 @@ Imagen Docker basada en [tomsik68/docker-xampp](https://github.com/tomsik68/dock
 - La misma estructura que el original: Debian bookworm-slim, `/opt/lampp`, `/www`, SSH, supervisord, puertos 80/22/3306 y los mismos volúmenes
 - **Sin** el aviso de obsolescencia ni el bloqueo del 22 de enero de 2027
 
+## Docker Hub
+
+Imagen publicada como **`devboxware/xampp`**, con las mismas etiquetas que `tomsik68/xampp`:
+
+| Etiqueta | XAMPP / PHP |
+|---|---|
+| `8.5.13`, `8`, `latest` | 8.5.13 |
+
+Se usa igual que `tomsik68/xampp`:
+
+```
+docker run --name myXampp -p 41061:22 -p 41062:80 -d -v ~/my_web_pages:/www devboxware/xampp:8
+```
+
+- Tus páginas: http://localhost:41062/www
+- Panel de XAMPP: http://localhost:41062/
+- phpMyAdmin: http://localhost:41062/phpmyadmin/
+- SSH: `ssh root@localhost -p 41061` (contraseña `root`)
+- Configuración extra de Apache: monta una carpeta en `/opt/lampp/apache2/conf.d` con archivos `.conf`
+- Reiniciar después de cambiar la configuración: `docker exec myXampp /opt/lampp/lampp restart`
+
+Para subir una versión nueva a Docker Hub: compila con `build.bat` y después haz doble clic en **`push.bat`** (o `push.bat 8.4.28`). Crea las etiquetas `VERSION`, `8` y `latest`, reintenta solo si se corta la subida y te avisa con un sonido y una notificación al terminar. Si dice `denied`, ejecuta antes `docker login -u devboxware`.
+
 ## Descargar
 
 Ve a **Releases** y descarga `xampp.tar` (si GitHub Actions está activo en la cuenta) (linux/amd64, formato `docker save`).
